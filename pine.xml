@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>pine</Name>
+  <Repository>ghcr.io/danls/pine-unraid:latest</Repository>
+  <Registry>https://github.com/danls/pine-unraid/pkgs/container/pine-unraid</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Project>https://github.com/pmndre/pine</Project>
+  <Support>https://github.com/danls/pine-unraid/issues</Support>
+  <Overview>Unofficial Pine AI agent daemon. Open the container console and run pine to configure a model and chat. No public ports. Keep appdata private.</Overview>
+  <Category>Productivity: Tools:</Category>
+  <TemplateURL>https://raw.githubusercontent.com/danls/pine-unraid/main/pine.xml</TemplateURL>
+  <ExtraParams>--shm-size=1g</ExtraParams>
+  <Config Name="Pine home" Target="/root/.pine" Default="/mnt/user/appdata/pine" Mode="rw" Description="Private Pine state, workspaces and credentials" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/pine</Config>
+</Container>

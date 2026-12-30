@@ -1,0 +1,60 @@
+name: Pine images
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: pine-images
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [latest, next]
+    env:
+      CHANNEL: ${{ matrix.channel }}
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve npm release and check current channel
+        id: release
+        run: |
+          set -eu
+          version=$(npm view "@pmndre/pine@$CHANNEL" version)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || exit 1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+            current=$(docker buildx imagetools inspect "$IMAGE:$CHANNEL" --format '{{json .Image}}' | jq -r '.config.Labels["org.opencontainers.image.version"]' || true)
+            if [[ $current == "$version" ]]; then echo 'skip=true' >> "$GITHUB_OUTPUT"; fi
+          fi
+      - name: Build and test on amd64
+        if: steps.release.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          docker build --pull --build-arg PINE_VERSION="$VERSION" -t "$IMAGE:$CHANNEL" .
+          bash smoke.sh "$IMAGE:$CHANNEL"
+      - name: Publish tested image
+        if: steps.release.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if [[ $CHANNEL == latest || $VERSION == *-* ]]; then
+            docker tag "$IMAGE:$CHANNEL" "$IMAGE:$VERSION"
+            docker push "$IMAGE:$VERSION"
+          fi
+          docker push "$IMAGE:$CHANNEL"
