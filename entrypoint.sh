@@ -38,7 +38,12 @@ X11Forwarding no
 SetEnv PATH=/usr/local/bin:/usr/bin:/bin
 EOF
   /usr/sbin/sshd -f /run/pine-sshd.conf
-  echo 'Pine SSH enabled on container port 2222. Verify this host fingerprint:'
-  ssh-keygen -lf "$host.pub"
+  count=$(grep -c '^ssh-ed25519 ' /run/pine-authorized-keys)
+  fingerprint=$(ssh-keygen -lf "$host.pub" | awk '{print $2}')
+  echo "[pine-unraid] SSH: enabled | TCP 2222 | public keys: $count"
+  echo "[pine-unraid] Verify host fingerprint: $fingerprint"
+  echo '[pine-unraid] Per-container Tailscale: use root@<container-tailnet-IP>:2222, no host port required.'
+else
+  echo '[pine-unraid] SSH: disabled | set PINE_SSH_PUBLIC_KEYS to enable device access.'
 fi
 exec pine start

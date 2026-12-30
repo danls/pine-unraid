@@ -26,8 +26,11 @@ for pass in first recreate; do
   if [[ $pass == first ]]; then
     docker exec "$name" touch /root/.pine/.persistence-test
     docker exec "$name" sh -c '! pgrep -x sshd'
+    docker logs "$name" 2>&1 | grep -F '[pine-unraid] SSH: disabled'
   else
     docker exec "$name" test -f /root/.pine/.persistence-test
+    docker logs "$name" 2>&1 | grep -F 'SSH: enabled | TCP 2222 | public keys: 3'
+    docker logs "$name" 2>&1 | grep -F 'Verify host fingerprint: SHA256:'
     port=$(docker port "$name" 2222/tcp | cut -d: -f2)
     printf '[127.0.0.1]:%s ' "$port" > "$tmp/known"
     docker exec "$name" cat /root/.pine/desktop-ssh/host_ed25519.pub >> "$tmp/known"
