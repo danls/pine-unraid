@@ -9,6 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libxshmfence1 \
     && rm -rf /var/lib/apt/lists/*
 RUN test -n "$PINE_VERSION" && npm install -g --no-audit --no-fund "@pmndre/pine@$PINE_VERSION" && npm cache clean --force
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-server \
+    && rm -f /etc/ssh/ssh_host_* && rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 entrypoint.sh /usr/local/bin/start-container
 WORKDIR /root
 HEALTHCHECK --start-period=180s --interval=30s --timeout=5s CMD curl -fsS http://127.0.0.1:7463/health || exit 1

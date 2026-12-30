@@ -10,6 +10,31 @@ Alternatively, save [pine.xml](pine.xml) as `/boot/config/plugins/dockerMan/temp
 
 First startup needs internet access for Chromium. Check the container logs and wait for healthy status. Open **Docker → pine → Console**, enter `pine`, and follow the model setup prompts. For a ChatGPT account you can run `pine login openai-codex` in the console before opening the TUI. Do not paste credentials into issues or logs. The daemon stays running when you disconnect.
 
+## Optional desktop and iOS access over SSH
+
+SSH is off by default. Each authorized device gets **root inside the container**, including access to the same Pine home and mounted data. Use only your own trusted devices. No SSH login to the NAS itself is needed. Use a trusted LAN or VPN; do not expose SSH to the internet or publish the Pine control API.
+
+1. On each Mac use a different Ed25519 key. To create a dedicated one, run `ssh-keygen -t ed25519 -f ~/.ssh/pine_unraid` (never overwrite an existing key), then `ssh-add --apple-use-keychain ~/.ssh/pine_unraid`. Copy only the public part with `pbcopy < ~/.ssh/pine_unraid.pub`.
+2. On iOS open Pine → Settings → Pair → This device's key and copy the public key. Allow Local Network access.
+3. Update the container, then use **Edit → Add another Path, Port, Variable, Label or Device**. Set variable `PINE_SSH_PUBLIC_KEYS` to the full public keys separated by semicolons, e.g. `ssh-ed25519 AAA… laptop;ssh-ed25519 AAA… desktop;ssh-ed25519 AAA… phone`. No quotes. Never use private keys. Add a TCP port mapping from host 2222 (or another free port) to container 2222. Apply. Find the SHA256 host fingerprint in the container logs and verify it on every device before trusting. The server identity persists in appdata.
+4. On each Mac add this block to `~/.ssh/config`, replacing the example IP and host port:
+
+```sshconfig
+Host pine-unraid
+    HostName 192.168.1.20
+    User root
+    Port 2222
+    IdentityFile ~/.ssh/pine_unraid
+    IdentitiesOnly yes
+    AddKeysToAgent yes
+    UseKeychain yes
+```
+
+5. Run `ssh pine-unraid 'command -v pine'` on the Mac, verify the fingerprint, then confirm `ssh -o BatchMode=yes pine-unraid 'command -v pine'` works without a password prompt. In Pine desktop choose **Settings → Pair → Computer** and enter `pine-unraid`. Switch to that computer in the sidebar.
+6. On iOS choose **Settings → Pair → SSH** and enter `root@192.168.1.20:2222` with your server address and host port. Compare the fingerprint and select the server. Your Mac can be off.
+
+Remove one key and Apply to revoke that device, or clear the variable and remove the port mapping to disable SSH. The tunnel allows local TCP forwarding to Pine's default loopback port 7463. Keep that default. These are shared owner sessions, not independent user accounts.
+
 ## Isolation
 
 No host ports, Docker socket, host network or privileged mode are needed. The loopback health API is not a web UI. The image runs as container root. Treat every writable mount as accessible to agents. Protect appdata from network shares and back it up securely. Mount additional directories read-only where possible. Without extra sandbox rights, safe agents and external event runs lack shell access; command sources, ACP, worktrees and folder undo may be unavailable.
